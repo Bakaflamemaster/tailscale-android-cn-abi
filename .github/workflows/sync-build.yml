@@ -130,7 +130,10 @@ jobs:
           if-no-files-found: error
 
       - name: Publish GitHub Release
-        if: ${{ inputs.publish_release != false }}
+        # On schedule events inputs.publish_release is empty; GitHub's loose
+        # equality coerces both "" and false to 0, so `!= false` would be
+        # false and silently skip the release. Always publish on schedule.
+        if: ${{ github.event_name == 'schedule' || inputs.publish_release != false }}
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: upstream-${{ steps.upstream.outputs.short }}
