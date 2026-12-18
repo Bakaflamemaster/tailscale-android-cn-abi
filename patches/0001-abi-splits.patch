@@ -1,0 +1,28 @@
+--- a/android/build.gradle.kts
++++ b/android/build.gradle.kts
+@@ -49,6 +49,25 @@
+   flavorDimensions += "version"
+   namespace = "com.tailscale.ipn"
+ 
++  // Build one APK per CPU ABI instead of a single universal APK.
++  // Set -PsplitUniversalApk=true to additionally build a universal APK.
++  // Set -PsplitAbis=arm64-v8a to build for a single architecture only.
++  splits {
++    abi {
++      isEnable = true
++      reset()
++      val abis =
++          providers
++              .gradleProperty("splitAbis")
++              .getOrElse("armeabi-v7a,arm64-v8a,x86,x86_64")
++              .split(",")
++              .map { it.trim() }
++              .filter { it.isNotEmpty() }
++      include(*abis.toTypedArray())
++      isUniversalApk = providers.gradleProperty("splitUniversalApk").getOrElse("false").toBoolean()
++    }
++  }
++
+   buildTypes {
+     debug { manifestPlaceholders["leanbackRequired"] = isTV() }
+ 

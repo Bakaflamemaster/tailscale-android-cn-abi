@@ -1,0 +1,79 @@
+# tailscale-android-abi
+
+把 [tailscale/tailscale-android](https://github.com/tailscale/tailscale-android) 的官方客户端改成**按 CPU 架构拆分发布**的构建流水线。
+
+本仓库本身不含上游源码，只包含：
+
+| 路径 | 作用 |
+| --- | --- |
+| `.github/workflows/sync-build.yml` | 定时拉取上游 `main`，打补丁后构建 4 个架构的 APK 并发布 Release |
+| `patches/0001-abi-splits.patch` | 给上游 `android/build.gradle.kts` 增加 Gradle ABI splits 配置 |
+| `scripts/*.sh` | 在 Windows（Git Bash）上本地构建的辅助脚本 |
+
+## 产出的 APK
+
+一次构建产出 4 个只含单一架构原生库的安装包：
+
+```
+tailscale-android-armeabi-v7a-release.apk    # 32 位 ARM
+tailscale-android-arm64-v8a-release.apk      # 64 位 ARM（主流手机）
+tailscale-android-x86-release.apk            # x86
+tailscale-android-x86_64-release.apk         # x86_64
+```
+
+包名仍为 `com.tailscale.ipn`，因此与官方版互相冲突：安装自编译版前需要先卸载官方版。
+
+## 自动构建的工作方式
+
+1. 定时任务（每天 UTC 03:23）或手动触发时，`git clone --depth 1` 拉取上游最新 `main`；
+2. 应用 `patches/0001-abi-splits.patch`（用 `git apply --3way`，上游小改动可自动三方合并）；
+3. `make androidsdk` 安装所需 SDK 组件（platform、build-tools、NDK 23.1）；
+4. `make libtailscale` 用 gomobile 把 Go 核心编成含全部 ABI 的 `libtailscale.aar`；
+5. `./gradlew assembleRelease -PsplitAbis=armeabi-v7a,arm64-v8a,x86,x86_64` 打出 4 个 APK；
+6. 用 `apksigner`（v2/v3 签名方案）签名，产物上传为 workflow artifact；
+7. 若配置了签名密钥，同时发布到 GitHub Release，tag 形如 `upstream-<上游短哈希>`。
+
+## 需要配置的仓库 Secret
+
+在仓库 `Settings → Secrets and variables → Actions` 中新增：
+
+| Secret | 说明 |
+| --- | --- |
+| `JKS_BASE64` | 签名用的 keystore（`.jks`）的 base64 编码 |
+| `JKS_PASSWORD` | keystore 密码 |
+| `JKS_KEY_ALIAS` | 密钥别名，默认 `tailscale`（可省略） |
+
+生成 keystore 与 base64：
+
+```bash
+keytool -genkeypair -v -keystore release.jks -alias tailscale \
+  -keyalg RSA -keysize 2048 -validity 10000 \
+  -storepass '<你的密码>' -keypass '<你的密码>' \
+  -dname "CN=Your Name, O=Your Org, C=CN"
+
+base64 -w0 release.jks
+```
+
+没有配置密钥时流水线仍会运行，但只产出**未签名**的 APK（无法直接安装）。
+
+> 注意：更换 keystore 后，已安装旧签名的应用无法原地升级，需要先卸载。
+
+## 手动触发
+
+仓库首页的 **Actions → Sync upstream & build APKs → Run workflow**，可指定上游 ref（例如 `main`、某个 tag）以及是否发布 Release。
+
+## 本地构建（Windows）
+
+`scripts/` 下是本机验证过的 Windows 构建脚本，需要 Go 1.27.5、JDK 21、Android SDK 与 NDK 23.1.7779620：
+
+```bash
+bash scripts/build-all-windows.sh arm64-v8a
+```
+
+脚本会依次执行 `gomobile bind` → 剥离符号 → Gradle 打包 → 收集/签名到 `dist/`。
+仓库内的脚本假定源码位于本仓库的同级目录（即上游源码 checkout 放在上一级），必要时按注释调整路径即可。
+
+## 许可与致谢
+
+补丁与脚本基于 Tailscale Android 开源客户端开发，沿用上游的 BSD 3-Clause 许可证（见上游仓库 `LICENSE` 与 `PATENTS`）。
+Tailscale 与 WireGuard 是 Jason A. Donenfeld / Tailscale Inc. 的注册商标，本仓库与 Tailscale 官方无关。
