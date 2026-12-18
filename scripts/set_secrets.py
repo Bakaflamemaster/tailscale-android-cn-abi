@@ -10,7 +10,7 @@ import nacl.public
 
 TOKEN = os.environ["GH_TOKEN"]
 OWNER = "Bakaflamemaster"
-REPO = "tailscale-android-abi"
+REPO = "tailscale-android-cn-abi"
 API = f"https://api.github.com/repos/{OWNER}/{REPO}/actions/secrets"
 
 
