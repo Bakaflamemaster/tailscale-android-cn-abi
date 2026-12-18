@@ -8,7 +8,7 @@ import urllib.request
 
 TOKEN = os.environ["GH_TOKEN"]
 OWNER = "Bakaflamemaster"
-REPO = "tailscale-android-abi"
+REPO = "tailscale-android-cn-abi"
 BRANCH = "main"
 API = f"https://api.github.com/repos/{OWNER}/{REPO}/contents"
 
