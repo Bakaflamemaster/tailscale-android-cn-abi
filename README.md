@@ -1,13 +1,14 @@
 # tailscale-android-abi
 
-把 [tailscale/tailscale-android](https://github.com/tailscale/tailscale-android) 的官方客户端改成**按 CPU 架构拆分发布**的构建流水线。
+把 [tailscale/tailscale-android](https://github.com/tailscale/tailscale-android) 的官方客户端改成**按 CPU 架构拆分发布**、且**默认界面为简体中文**的构建流水线。
 
 本仓库本身不含上游源码，只包含：
 
 | 路径 | 作用 |
 | --- | --- |
-| `.github/workflows/sync-build.yml` | 定时拉取上游 `main`，打补丁后构建 4 个架构的 APK 并发布 Release |
+| `.github/workflows/sync-build.yml` | 定时拉取上游 `main`，打补丁并注入中文翻译，构建 4 个架构的 APK 并发布 Release |
 | `patches/0001-abi-splits.patch` | 给上游 `android/build.gradle.kts` 增加 Gradle ABI splits 配置 |
+| `scripts/zh_cn.py` | 从上游英文 `strings.xml` 生成完整简体中文翻译，自动校验格式占位符 |
 | `scripts/*.sh` | 在 Windows（Git Bash）上本地构建的辅助脚本 |
 
 ## 产出的 APK
@@ -27,11 +28,21 @@ android-x86_64-release.apk         # x86_64
 
 1. 定时任务（每天 UTC 03:23）或手动触发时，`git clone --depth 1` 拉取上游最新 `main`；
 2. 应用 `patches/0001-abi-splits.patch`（用 `git apply --3way`，上游小改动可自动三方合并）；
-3. 用 `sdkmanager` 安装所需 SDK 组件（platform、build-tools、NDK 23.1）；
-4. `make libtailscale` 用 gomobile 把 Go 核心编成含全部 ABI 的 `libtailscale.aar`；
-5. `./gradlew assembleRelease -PsplitAbis=armeabi-v7a,arm64-v8a,x86,x86_64` 打出 4 个 APK；
-6. 用 `apksigner`（v2/v3 签名方案）签名，产物上传为 workflow artifact；
-7. 若配置了签名密钥，同时发布到 GitHub Release，tag 形如 `upstream-<上游短哈希>`。
+3. 运行 `scripts/zh_cn.py`，把上游英文 `strings.xml` 全文译成简体中文并覆盖默认资源（原英文备份到 `values-en/`），使 app 无论系统语言是什么都默认显示中文；
+4. 用 `sdkmanager` 安装所需 SDK 组件（platform、build-tools、NDK 23.1）；
+5. `make libtailscale` 用 gomobile 把 Go 核心编成含全部 ABI 的 `libtailscale.aar`；
+6. `./gradlew assembleRelease -PsplitAbis=armeabi-v7a,arm64-v8a,x86,x86_64` 打出 4 个 APK；
+7. 用 `apksigner`（v2/v3 签名方案）签名，产物上传为 workflow artifact；
+8. 若配置了签名密钥，同时发布到 GitHub Release，tag 形如 `upstream-<上游短哈希>`。
+
+## 简体中文界面
+
+上游源码只有一份英文 `strings.xml`，因此官方客户端即使装在中文系统上也显示英文。本流水线在每次构建时由 `scripts/zh_cn.py` 注入简体中文翻译：
+
+- 完整翻译上游全部可翻译字符串（约 348 条），原文保留在 `values-en/`；
+- 脚本按字符串名逐一映射，并校验 `%s`、`%1$s`、`%d` 等格式占位符与英文原文完全一致，占位符不匹配会直接报错中断构建，避免运行时崩溃；
+- 中文写入默认 `values/strings.xml`，所以默认语言就是中文；把系统语言切到英文（values-en）仍可显示英文；
+- 上游新增但字典里尚无对应翻译的字符串会保留英文原样，不会破坏编译；需要时把新条目补进 `scripts/zh_cn.py` 的映射表即可。
 
 ## 需要配置的仓库 Secret
 
