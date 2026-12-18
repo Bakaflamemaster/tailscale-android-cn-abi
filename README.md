@@ -1,4 +1,4 @@
-# tailscale-android-CN-abi
+# tailscale-android-cn-abi
 
 把 [tailscale/tailscale-android](https://github.com/tailscale/tailscale-android) 的官方客户端改成**按 CPU 架构拆分发布**、且**默认界面为简体中文**的构建流水线。
 
