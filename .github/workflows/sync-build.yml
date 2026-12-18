@@ -168,5 +168,5 @@ jobs:
             gh release create "$TAG" ./*.apk \
               --repo "$GITHUB_REPOSITORY" \
               --title "Tailscale Android (上游 ${{ steps.upstream.outputs.short }})" \
-              --notes "由 tailscale-android-abi 自动构建，来源上游 tailscale/tailscale-android commit ${{ steps.upstream.outputs.sha }}。"
+              --notes "由 tailscale-android-cn-abi 自动构建，来源上游 tailscale/tailscale-android commit ${{ steps.upstream.outputs.sha }}。"
           fi
