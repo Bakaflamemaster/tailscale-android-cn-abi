@@ -143,11 +143,15 @@ jobs:
             echo "::warning::没有签名密钥，跳过 Release 发布"
             exit 0
           fi
+          # gh infers the repo from the current directory's git remote. Since
+          # we cd into upstream/ (whose remote is tailscale/tailscale-android),
+          # pin --repo to this repository or the release is created upstream.
           cd upstream/android/build/outputs/apk/release
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" ./*.apk --clobber
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG" ./*.apk --clobber --repo "$GITHUB_REPOSITORY"
           else
             gh release create "$TAG" ./*.apk \
+              --repo "$GITHUB_REPOSITORY" \
               --title "Tailscale Android (上游 ${{ steps.upstream.outputs.short }})" \
               --notes "由 tailscale-android-abi 自动构建，来源上游 tailscale/tailscale-android commit ${{ steps.upstream.outputs.sha }}。"
           fi
