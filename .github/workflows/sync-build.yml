@@ -51,6 +51,21 @@ jobs:
           cd upstream
           git apply --3way "$GITHUB_WORKSPACE/patches/0001-abi-splits.patch"
 
+      - name: Inject Simplified Chinese translations
+        run: |
+          set -euo pipefail
+          RES=upstream/android/src/main/res
+          mkdir -p "$RES/values-en" "$RES/values-zh-rCN"
+          # Keep the original English strings as an opt-in locale.
+          cp -f "$RES/values/strings.xml" "$RES/values-en/strings.xml"
+          # The script translates every known string (format placeholders are
+          # verified) and leaves any new upstream strings in English, so
+          # future upstream changes never break the build.
+          python3 "$GITHUB_WORKSPACE/scripts/zh_cn.py" \
+            "$RES/values-en/strings.xml" "$RES/values/strings.xml"
+          cp -f "$RES/values/strings.xml" "$RES/values-zh-rCN/strings.xml"
+          echo "Injected Chinese strings: $(grep -c '<string' "$RES/values/strings.xml")"
+
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
