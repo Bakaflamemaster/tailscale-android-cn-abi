@@ -83,7 +83,14 @@ jobs:
 
       - name: Build Go core (libtailscale.aar, all ABIs)
         working-directory: upstream
-        run: make libtailscale
+        run: |
+          # build-tags.sh checks TOOLCHAIN_DIR (underscore). When it is set,
+          # the stock Go toolchain is assumed and the tailscale_go tag is
+          # omitted. Without this, CI (which uses stock Go) fails with
+          # "undefined: runtime.TailscaleCurrentP".
+          export TOOLCHAIN_DIR="${GOROOT:-/usr/local/go}"
+          export TOOLCHAINDIR="${TOOLCHAIN_DIR}"
+          make libtailscale
 
       - name: Build per-ABI release APKs
         working-directory: upstream/android
