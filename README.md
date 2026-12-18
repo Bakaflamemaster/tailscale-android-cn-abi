@@ -15,10 +15,10 @@
 一次构建产出 4 个只含单一架构原生库的安装包：
 
 ```
-tailscale-android-armeabi-v7a-release.apk    # 32 位 ARM
-tailscale-android-arm64-v8a-release.apk      # 64 位 ARM（主流手机）
-tailscale-android-x86-release.apk            # x86
-tailscale-android-x86_64-release.apk         # x86_64
+android-armeabi-v7a-release.apk    # 32 位 ARM
+android-arm64-v8a-release.apk      # 64 位 ARM（主流手机）
+android-x86-release.apk            # x86
+android-x86_64-release.apk         # x86_64
 ```
 
 包名仍为 `com.tailscale.ipn`，因此与官方版互相冲突：安装自编译版前需要先卸载官方版。
@@ -27,7 +27,7 @@ tailscale-android-x86_64-release.apk         # x86_64
 
 1. 定时任务（每天 UTC 03:23）或手动触发时，`git clone --depth 1` 拉取上游最新 `main`；
 2. 应用 `patches/0001-abi-splits.patch`（用 `git apply --3way`，上游小改动可自动三方合并）；
-3. `make androidsdk` 安装所需 SDK 组件（platform、build-tools、NDK 23.1）；
+3. 用 `sdkmanager` 安装所需 SDK 组件（platform、build-tools、NDK 23.1）；
 4. `make libtailscale` 用 gomobile 把 Go 核心编成含全部 ABI 的 `libtailscale.aar`；
 5. `./gradlew assembleRelease -PsplitAbis=armeabi-v7a,arm64-v8a,x86,x86_64` 打出 4 个 APK；
 6. 用 `apksigner`（v2/v3 签名方案）签名，产物上传为 workflow artifact；
