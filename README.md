@@ -72,7 +72,10 @@ base64 -w0 release.jks
 
 ## 手动触发
 
-仓库首页的 **Actions → Sync upstream & build APKs → Run workflow**，可指定上游 ref（例如 `main`、某个 tag）以及是否发布 Release。
+仓库首页的 **Actions → Sync upstream & build APKs → Run workflow**，可指定上游 ref（例如 `main`、某个 tag）、是否发布 Release，以及 `check_only`：
+
+- 默认（不勾 `check_only`）：强制构建，忽略上游是否更新；
+- 勾选 `check_only`：只执行与定时任务相同的上游更新检查，几秒出结论，不启动构建（可用来确认上游有没有新提交）。
 
 ## 本地构建（Windows）
 
