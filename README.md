@@ -26,7 +26,8 @@ android-x86_64-release.apk         # x86_64
 
 ## 自动构建的工作方式
 
-1. 定时任务（每天 UTC 03:23）或手动触发时，`git clone --depth 1` 拉取上游最新 `main`；
+0. **先检查上游是否有更新**（仅定时触发）：用 `git ls-remote` 取上游最新 commit，若对应的 Release `upstream-<上游短哈希>` 已存在且 4 个 APK 齐全，则直接跳过整个构建 job（几秒完成，不消耗构建时间）。手动 Run workflow 不受此限制，始终强制构建，方便在修改补丁或翻译后重新出包；
+1. 需要构建时，`git clone --depth 1` 拉取上游最新 `main`；
 2. 应用 `patches/0001-abi-splits.patch`（用 `git apply --3way`，上游小改动可自动三方合并）；
 3. 运行 `scripts/zh_cn.py`，把上游英文 `strings.xml` 全文译成简体中文并覆盖默认资源（原英文备份到 `values-en/`），使 app 无论系统语言是什么都默认显示中文；
 4. 用 `sdkmanager` 安装所需 SDK 组件（platform、build-tools、NDK 23.1）；
