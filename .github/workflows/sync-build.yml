@@ -29,9 +29,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Lightweight gate: on scheduled runs, skip the whole build when upstream
-  # has no new commit since the last published Release. Manual dispatches
-  # always build so you can force a rebuild of patches/translations.
+  # Lightweight gate: scheduled runs always use check_only semantics (skip the
+  # build when upstream has no new commit since the last published Release).
+  # Manual dispatches build by default, unless check_only=true is selected.
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -47,9 +47,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          # Manual dispatch builds by default; check_only=true runs the exact
-          # same upstream-change check as schedule without starting the build.
-          if [ "${{ github.event_name }}" != "schedule" ] && [ "${{ inputs.check_only }}" != "true" ]; then
+          # check_only is always on for schedule; opt-in for workflow_dispatch.
+          CHECK_ONLY=false
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.check_only }}" = "true" ]; then
+            CHECK_ONLY=true
+          fi
+          if [ "$CHECK_ONLY" != "true" ]; then
             echo "Manual dispatch: always build."
             echo "should_build=true" >> "$GITHUB_OUTPUT"
             exit 0
@@ -82,7 +85,7 @@ jobs:
 
   build:
     needs: check
-    if: ${{ needs.check.outputs.should_build == 'true' && inputs.check_only != true }}
+    if: ${{ needs.check.outputs.should_build == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
