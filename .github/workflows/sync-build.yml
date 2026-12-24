@@ -24,7 +24,58 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Lightweight gate: on scheduled runs, skip the whole build when upstream
+  # has no new commit since the last published Release. Manual dispatches
+  # always build so you can force a rebuild of patches/translations.
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      should_build: ${{ steps.decide.outputs.should_build }}
+      upstream_short: ${{ steps.decide.outputs.upstream_short }}
+    env:
+      UPSTREAM_REPO: https://github.com/tailscale/tailscale-android.git
+    steps:
+      - name: Decide whether to build
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" != "schedule" ]; then
+            echo "Manual dispatch: always build."
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          REF="${{ inputs.upstream_ref || 'main' }}"
+          SHA=$(git ls-remote "$UPSTREAM_REPO" "refs/heads/$REF" "refs/tags/$REF" \
+            | grep -v '\^{}' | head -n1 | cut -f1)
+          if [ -z "$SHA" ]; then
+            echo "::error::Failed to resolve upstream ref: $REF"
+            exit 1
+          fi
+          SHORT="${SHA:0:9}"
+          echo "upstream_short=$SHORT" >> "$GITHUB_OUTPUT"
+
+          TAG="upstream-$SHORT"
+          # Consider the upstream version already built only when its Release
+          # exists AND has all 4 ABI APKs (avoid skipping on a partial release).
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" \
+              --json assets --jq '.assets[].name' > "$RUNNER_TEMP/assets.txt" 2>/dev/null; then
+            APK_COUNT=$(grep -c '\.apk$' "$RUNNER_TEMP/assets.txt" || true)
+            if [ "${APK_COUNT:-0}" -ge 4 ]; then
+              echo "Upstream unchanged ($SHA): $TAG already has $APK_COUNT APKs, skipping build."
+              echo "should_build=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo "Upstream updated ($SHA) or release incomplete: build required."
+          echo "should_build=true" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: check
+    if: needs.check.outputs.should_build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
